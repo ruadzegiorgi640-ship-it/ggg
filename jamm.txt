@@ -1,0 +1,177 @@
+#include <WiFi.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include "esp_wifi.h"
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 4
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+// Buttons
+#define BTN_UP 32
+#define BTN_DOWN 33
+#define BTN_LEFT 25
+#define BTN_RIGHT26
+#define BTN_OK 27
+
+int btnPins[5] = {BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_OK};
+bool lastState[5];
+unsigned long lastDebounce[5];
+
+enum UIState {BOOT MENU, MODE};
+UIState uiState = BOOT;
+
+const char* menuItems[] = {
+ "WiFi Scanner",
+ "Channel Graph",
+ "Packet Monitor",
+ "Attack Detect",
+ "WiFi Jammer",
+ "Settings",
+ "Info"
+};
+
+int menu = 0;
+int menuCount = 7;
+unsigned long packetCount = 0;
+
+// ---------- Skull Frames ----------
+const unsigned char skull_open[] PROGMEM = {
+ 0x3C, 0x42, 0xA9, 081, 0x81, 0xA9, 0x42, 0x3C
+};
+
+const unsigned char skull_close[] PROGMEM = {
+ 0x3C, 0x42, 0xA9, 085, 0x85, 0xA9, 0x42, 0x3C
+};
+
+// ---------- Button Debounce ----------
+bool btnPressed(int i) {
+ bool reading = !digitalRead(btnPins[i]);
+ if (reading !=State[i]) {
+ lastDebounce[i] = millis();
+ }
+ if ((millis() - lastDebounce[i]) > 40) {
+ lastState[i] = reading;
+ if (reading) return true;
+ }
+ return false;
+}
+
+// ---------- Animation ----------
+void bootAnimation() {
+ for (int i = 0; i < 10; i++) {
+ display.clearDisplay();
+ display.drawBitmap(48, 16, (i % 2) ? skull_open : skull_close, 8, , WHITE);
+ display.setCursor(35, 40);
+ display.print("NRFBoX STYLE");
+ display.display();
+ delay(200);
+ }
+ uiState = MENU;
+}
+
+// ---------- Draw Menu ----------
+void drawMenu() display.clearDisplay();
+ int boxY = 0;
+ for (int i = 0; i < 3; i++) {
+ int item = (menuIndex + i) % menuCount;
+ if (i == 0) {
+ display.fillRect(0,Y, 18, 18, WHITE);
+ display.setTextColor(BLACK);
+ display.setCursor(4, 4);
+ display.print(">");
+ display.setCursor(14, 4);
+ display.print(menuItems[item]);
+ display.setTextColor(ITE);
+ } else {
+ display.drawRect(0, boxY, 128, 18, WHITE);
+ display.setCursor(6, boxY + 4);
+ display.print(menuItems[item]);
+ }
+ boxY += 20;
+ }
+ display.display();
+}
+
+// ---------- Sniffer ----------
+void sniffer(void* buf, wifi_promiscuous_pkt_type_t type) {
+ packetCount++;
+}
+
+void startSniffer() {
+ WiFi.mode(WIFI_MODE_NULL);
+ esp_wifi_set_promiscuous);
+ esp_wifi_set_promiscuous_rx_cb(&sniffer);
+}
+
+// ---------- WiFi Jammer ----------
+void jam_wifi(const uint8_t* target_bssid, int duration) {
+ WiFi.mode(WIFI_MODE_NULL);
+ esp_wifi_set_piscuous(true);
+
+ uint8_t deauth_packet[256];
+ wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)deauth_packet;
+
+ pkt->rxctl.rssi = -127;
+ pkt->ctl.sig = WIFI_SIG_MODE_OFDM;
+ pkt->rxctl.mcs = 7;
+ pkt->rxctl.bw = WIFI_BW_20;
+ pkt->rxctl.chan = 1;
+ pkt->rxctl.smoothing = ;
+ pkt->rxctl.noise_floor = 0;
+ pkt->rxctl.amtp = 0;
+ pkt->rxctl.ant = 0;
+ pkt->rxctl.second_chan = 0;
+ pkt->rxctl.ht = 0;
+ pkt->ctl.stbc = 0;
+ pkt->rxctl.ldpc = 0;
+ pkt->rxctl.guard_interval = 0;
+ pkt->rxctl.agg = 0;
+ pkt->rxctl.rssi_ant = 0;
+
+ // the rest of the packet fields as needed
+
+ // Send the deauthentication packet
+ esp_wifi_internal_tx(deauth_packet, sizeof(deauth_packet), true);
+}
+
+void setup() {
+ Serial.begin(115200);
+ display.begin(SSD130_SWITCHCAPVCC, 0x3C);
+ display.display();
+ delay(2000);
+ display.clearDisplay();
+ display.display();
+
+ for (int i = 0; i < 5; i++) {
+ pinMode(btnPins[i], INPUTULLUP);
+ lastState[i] = digitalRead(btnPins[i]);
+ }
+
+ bootAnimation();
+}
+
+void loop() {
+ switch (uiState) {
+ case MENU:
+ if (btnPressed(BTN_UP)) {
+ menuIndex = (menuIndex - 1 +Count) % menuCount;
+ drawMenu();
+ }
+ if (btnPressed(BTN_DOWN)) {
+ menuIndex = (menuIndex + 1) % menuCount;
+ drawMenu();
+ }
+ if (btnPressed(BTN_OK)) {
+ if (menuIndex ==4) {
+ // WiFi Jammer selected
+ uiState = MODE;
+ jam_wifi(NULL, 10000); // Jam for 10 seconds
+ }
+ }
+ break;
+ case MODE:
+ // Handle WiFi Jammer mode
+ break }
